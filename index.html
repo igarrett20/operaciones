@@ -746,6 +746,10 @@ body.wide main{max-width:1560px}
 .pp-it-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .pp-it-h b{font-size:15px}.pp-it-h small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
 .pp-it-r{text-align:right}
+.pp-bar.dev i{background:var(--danger)}
+.pp-motivo{margin-top:8px;background:var(--danger-soft);color:#7A1820;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-line}
+.pp-devbox{background:var(--danger-soft);border:1px solid #F0C4C7;border-radius:12px;padding:10px 14px;margin:0 0 14px}
+.pp-devbox b{display:block;color:var(--danger)}.pp-devbox span{font-size:13px;white-space:pre-line}
 .pp-num{font-size:13px!important;color:var(--brand)}
 .pp-mailbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--pend-soft);border:1px solid #EBD3A1;border-radius:12px;padding:10px 14px;margin:0 0 16px}
 .pp-mailbar b{display:block;color:#6E4608}.pp-mailbar span{font-size:13px;color:var(--muted)}
@@ -1545,8 +1549,8 @@ const PP_COR=['Alexis','Beatriz','BV Promo','Corporativo','EB','Individual','Kar
 const PP_EJE=['Cristina','Jorge','José','Mindy','Paula','Rosa','Susana','Tim','El corredor es el ejecutivo'];
 const PP_TIPO=['Individual','Corporativo','Colectivo'];
 const PP_IDI=['Español','Inglés'];
-const PP_EST={enviado:'Enviado',en_proceso:'En proceso',finalizado:'Finalizado',retirado:'Retirado'};
-const PP_ESTC={enviado:'#2B6CB0',en_proceso:'#D9781E',finalizado:'#2E7D4F',retirado:'#66737C'};
+const PP_EST={enviado:'Enviado',en_proceso:'En proceso',devuelto:'Devuelto',finalizado:'Finalizado',retirado:'Retirado'};
+const PP_ESTC={enviado:'#2B6CB0',en_proceso:'#D9781E',devuelto:'#B3242D',finalizado:'#2E7D4F',retirado:'#66737C'};
 const CR_CANT={
  'San José':['San José','Escazú','Desamparados','Puriscal','Tarrazú','Aserrí','Mora','Goicoechea','Santa Ana','Alajuelita','Vázquez de Coronado','Acosta','Tibás','Moravia','Montes de Oca','Turrubares','Dota','Curridabat','Pérez Zeledón','León Cortés Castro'],
  'Alajuela':['Alajuela','San Ramón','Grecia','San Mateo','Atenas','Naranjo','Palmares','Poás','Orotina','San Carlos','Zarcero','Sarchí','Upala','Los Chiles','Guatuso','Río Cuarto'],
@@ -1573,6 +1577,7 @@ function ppErr(e){const m=String(e?.message||e||'');
   return m}
 const ppChip=e=>`<span class="pp-chip" style="--c:${PP_ESTC[e]||'#66737C'}">${PP_EST[e]||esc(e)}</span>`;
 function ppProg(r){
+  if(r.estado==='devuelto')return`<div class="pp-prog"><div class="pp-bar dev"><i style="width:100%"></i></div><ol><li class="on"><b>Devuelto por incompleto</b><small>${fDT(r.devuelto_at)}${r.devuelto_por?' · '+esc(r.devuelto_por):''}</small></li></ol>${r.motivo_devolucion?`<div class="pp-motivo"><b>Motivo:</b> ${esc(r.motivo_devolucion)}</div>`:''}</div>`;
   if(r.estado==='retirado')return`<div class="pp-prog"><div class="pp-bar ret"><i style="width:100%"></i></div><ol><li class="on"><b>Retirado</b><small>${fDT(r.retirado_at)}${r.retirado_por?' · '+esc(r.retirado_por):''}</small></li></ol></div>`;
   const st=['enviado','en_proceso','finalizado'],i=Math.max(0,st.indexOf(r.estado)),dt=[r.created_at,r.abierto_at,r.finalizado_at];
   return`<div class="pp-prog"><div class="pp-bar"><i style="width:${(i+1)/3*100}%"></i></div><ol>${st.map((s,k)=>`<li class="${k<=i?'on':''}"><b>${PP_EST[s]}</b><small>${k<=i&&dt[k]?fDT(dt[k]):'&nbsp;'}</small></li>`).join('')}</ol></div>`;
@@ -1660,7 +1665,7 @@ async function ppCrear(){
       ${ppIn('c','consorcio','Consorcio SISEG',{hint:'<small class="muted">Opcional</small>'})}
       ${ppIn('c','contacto','Contacto',{hint:'<small class="muted">Opcional</small>'})}
      </div></section>
-     <section class="pp-card"><div class="pp-grid">${ppSiNo(F.conPP?'si':'no','ppSetConPP','¿Crear también la pre póliza de este cliente?')}</div></section>`;
+     ${F.edit?'':`<section class="pp-card"><div class="pp-grid">${ppSiNo(F.conPP?'si':'no','ppSetConPP','¿Crear también la pre póliza de este cliente?')}</div></section>`}`;
   }
   if(F.modo==='pp'||F.conPP){
     const lk=p.cliente_id&&(PPD.cli||[]).find(x=>x.id===p.cliente_id);
@@ -1678,12 +1683,12 @@ async function ppCrear(){
     }
     h+=`</div></section>`;
   }
-  const lbl=F.modo==='cliente'?(F.conPP?'Guardar cliente y enviar pre póliza':'Guardar cliente'):'Enviar pre póliza';
-  el.innerHTML=`<div class="pp-form"><p class="small muted" style="margin:0 0 12px">Los campos con <b style="color:var(--danger)">*</b> son obligatorios.</p>${h}
+  const lbl=F.edit?'Reenviar corregida':F.modo==='cliente'?(F.conPP?'Guardar cliente y enviar pre póliza':'Guardar cliente'):'Enviar pre póliza';
+  el.innerHTML=`<div class="pp-form">${F.edit?`<div class="pp-devbox"><b>Estás corrigiendo una solicitud devuelta</b><span>Motivo${F.edit.por?` (de ${esc(F.edit.por)})`:''}: ${esc(F.edit.motivo||'—')}</span></div>`:''}<p class="small muted" style="margin:0 0 12px">Los campos con <b style="color:var(--danger)">*</b> son obligatorios.</p>${h}
     <div class="err" id="pp-err"></div>
     <div class="pp-acts"><button class="btn primary" id="pp-save" onclick="ppGuardar()">${lbl}</button><button class="btn" onclick="ppCancelar()">Cancelar</button></div></div>`;
 }
-function ppCancelar(){if(!confirm('¿Cancelar? Lo que escribiste no se va a guardar.'))return;PP.f=null;ppCrear()}
+function ppCancelar(){if(!confirm('¿Cancelar? Lo que escribiste no se va a guardar.'))return;const ed=PP.f?.edit;PP.f=null;if(ed&&ppSub()){PP.tab='historial';render()}else ppCrear()}
 /* ---------- buscador de nombres (clientes y asegurados ya registrados) ---------- */
 const ppN=s=>ppKey(s).normalize('NFD').replace(/[̀-ͯ]/g,'');
 let AC=null;
@@ -1728,7 +1733,7 @@ function ppVal(){
     [['nombre','nombre'],['cedula','cédula'],['tipo','tipo de cliente'],['idioma','idioma'],['telefonos','teléfonos'],['correos','correos electrónicos'],['provincia','provincia'],['canton','cantón'],['distrito','distrito'],['senas','dirección por señas']].forEach(([k,l])=>{if(vacio(c[k]))e.push(l)});
     if(ppT(c.correos)){const malos=ppT(c.correos).split(/[,;\s]+/).filter(Boolean).filter(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));if(malos.length)e.push(`revisa el correo "${malos[0]}", no parece válido`)}
     if(ppT(c.telefonos)&&ppT(c.telefonos).replace(/\D/g,'').length<8)e.push('los teléfonos deben tener al menos 8 números');
-    const ced=ppKey(c.cedula).replace(/[\s-]/g,''),dup=ced&&(PPD.cli||[]).find(x=>!x.retirado&&ppKey(x.cedula).replace(/[\s-]/g,'')===ced);
+    const ced=ppKey(c.cedula).replace(/[\s-]/g,''),dup=ced&&(PPD.cli||[]).find(x=>!x.retirado&&x.id!==F.edit?.cid&&ppKey(x.cedula).replace(/[\s-]/g,'')===ced);
     if(dup)e.push(`ya existe un cliente con esa cédula (${dup.nombre}). Si es el mismo, haz solo la pre póliza`);
   }
   if(F.modo==='pp'||F.conPP){
@@ -1752,31 +1757,75 @@ async function ppGuardar(){
   const er=ppVal(),box=$('pp-err');
   if(er.length){box.innerHTML=`<b>Falta o hay que revisar:</b> ${er.map(esc).join(' · ')}`;box.scrollIntoView({behavior:'smooth',block:'center'});return}
   box.innerHTML='';const b=$('pp-save'),bt=b.textContent;b.disabled=true;b.textContent='Guardando…';
-  const F=PP.f,c=F.c,p=F.p,me=ppEmail(),mn=ppNom();let cliOk=false,cliRow=null,ppRow=null;
+  const F=PP.f,c=F.c,p=F.p,me=ppEmail(),mn=ppNom(),E=F.edit,now=new Date().toISOString();let cliOk=false,cliRow=null,ppRow=null;
+  const reenvio={estado:'enviado',abierto_por:null,abierto_at:null,reenviado_at:now};
   try{
     let cid=p.cliente_id||null,cn=ppT(p.cliente);
     if(F.modo==='cliente'){
-      const{data,error}=await sb.from('pp_clientes').insert({nombre:ppT(c.nombre),cedula:ppT(c.cedula),direccion_senas:ppT(c.senas),provincia:c.provincia,canton:c.canton,distrito:ppT(c.distrito),telefonos:ppT(c.telefonos),correos:ppCorreos(c.correos),tipo_cliente:c.tipo,idioma:c.idioma,consorcio_siseg:ppT(c.consorcio)||null,contacto:ppT(c.contacto)||null,created_by:me,created_by_nombre:mn}).select('*').single();
-      if(error)throw error;cid=data.id;cliRow=data;cn=ppT(c.nombre);cliOk=true;
+      const row={nombre:ppT(c.nombre),cedula:ppT(c.cedula),direccion_senas:ppT(c.senas),provincia:c.provincia,canton:c.canton,distrito:ppT(c.distrito),telefonos:ppT(c.telefonos),correos:ppCorreos(c.correos),tipo_cliente:c.tipo,idioma:c.idioma,consorcio_siseg:ppT(c.consorcio)||null,contacto:ppT(c.contacto)||null};
+      const{data,error}=E?.cid?await sb.from('pp_clientes').update({...row,...reenvio}).eq('id',E.cid).select('*').single()
+        :await sb.from('pp_clientes').insert({...row,created_by:me,created_by_nombre:mn}).select('*').single();
+      if(error)throw error;cid=data.id;cliRow=data;cn=ppT(c.nombre);cliOk=!E;
       await ppPerSave(cn,c.cedula);
     }
     if(F.modo==='pp'||F.conPP){
       const si=p.aseg==='si';
-      const{data:ppd,error}=await sb.from('pp_prepolizas').insert({cliente_id:cid,cliente_nuevo:F.modo==='cliente',cliente_nombre:cn,cliente_es_asegurado:si,asegurado_nombre:si?null:ppT(p.an),asegurado_identificacion:si?null:ppT(p.aid),
+      const row={cliente_id:cid,cliente_nombre:cn,cliente_es_asegurado:si,asegurado_nombre:si?null:ppT(p.an),asegurado_identificacion:si?null:ppT(p.aid),
         tipo_tramite:p.tramite,aseguradora:p.aseguradora,linea:p.linea,linea_otro:p.linea==='Otros'?ppT(p.otro):null,forma_pago:p.pago,moneda:p.moneda,fecha_emision:p.fecha,
-        corredor:p.corredor,ejecutivo:p.ejecutivo,estado:'enviado',created_by:me,created_by_nombre:mn}).select('*').single();
+        corredor:p.corredor,ejecutivo:p.ejecutivo};
+      const{data:ppd,error}=E?.pid?await sb.from('pp_prepolizas').update({...row,...reenvio}).eq('id',E.pid).select('*').single()
+        :await sb.from('pp_prepolizas').insert({...row,cliente_nuevo:F.modo==='cliente',estado:'enviado',created_by:me,created_by_nombre:mn}).select('*').single();
       if(error)throw error;ppRow=ppd;
       await ppPerSave(cn,null);if(!si)await ppPerSave(p.an,p.aid);
     }
-    ppMailNueva(cliRow,ppRow,cid&&(PPD.cli||[]).find(x=>x.id===cid)).catch(e=>console.warn(e));
-    toast(F.modo==='cliente'?(F.conPP?'Cliente guardado y pre póliza enviada.':'Cliente guardado.'):'Pre póliza enviada.');
-    PPD.cli=null;PPD.per=null;PPD.regs=null;PP.f=null;PP.tab=ppSub()?'historial':(F.modo==='cliente'&&!F.conPP?'clientes':'bandeja');render();
+    ppMailNueva(cliRow,ppRow,cid&&(PPD.cli||[]).find(x=>x.id===cid),!!E).catch(e=>console.warn(e));
+    toast(E?'Solicitud corregida y reenviada.':F.modo==='cliente'?(F.conPP?'Cliente guardado y pre póliza enviada.':'Cliente guardado.'):'Pre póliza enviada.');
+    PPD.cli=null;PPD.per=null;PPD.regs=null;PP.f=null;PP.sel=null;PP.hv='curso';PP.tab=ppSub()?'historial':(F.modo==='cliente'&&!F.conPP?'clientes':'bandeja');render();
   }catch(e){
     console.error(e);
     if(cliOk){const cid=(await ppCli(true)).find(x=>ppKey(x.cedula)===ppKey(c.cedula))?.id||null;F.modo='pp';p.cliente=ppT(c.nombre);p.cliente_id=cid;await ppCrear();
       $('pp-err').innerHTML=`El cliente <b>sí quedó guardado</b>, pero la pre póliza no se pudo enviar: ${esc(ppErr(e))}. Revisa y vuelve a darle a "Enviar pre póliza".`;return}
     box.innerHTML='No se pudo guardar: '+esc(ppErr(e));b.disabled=false;b.textContent=bt;
   }
+}
+/* ---------- devuelto por incompleto: corregir y reenviar ---------- */
+async function ppCorregir(k){
+  const[R,C]=await Promise.all([ppRegs(),ppCli()]),id=+k.slice(1);
+  const llenarC=(F,c)=>Object.assign(F.c,{nombre:c.nombre||'',cedula:c.cedula||'',senas:c.direccion_senas||'',provincia:c.provincia||'',canton:c.canton||'',distrito:c.distrito||'',telefonos:c.telefonos||'',correos:c.correos||'',tipo:c.tipo_cliente||'',idioma:c.idioma||'',consorcio:c.consorcio_siseg||'',contacto:c.contacto||''});
+  let F;
+  if(k[0]==='c'){const c=C.find(x=>x.id===id);if(!c)return toast('No se encontró esa solicitud.');F=ppNewF('cliente');F.conPP=false;llenarC(F,c);F.edit={cid:id,motivo:c.motivo_devolucion,por:c.devuelto_por}}
+  else{
+    const r=R.find(x=>x.id===id);if(!r)return toast('No se encontró esa solicitud.');
+    const j=r.cliente_nuevo&&C.find(x=>x.id===r.cliente_id);
+    F=ppNewF(j?'cliente':'pp');F.conPP=true;if(j)llenarC(F,j);
+    Object.assign(F.p,{aseg:r.cliente_es_asegurado?'si':'no',cliente:r.cliente_nombre||'',cliente_id:r.cliente_id||null,an:r.asegurado_nombre||'',aid:r.asegurado_identificacion||'',tramite:r.tipo_tramite||'',aseguradora:r.aseguradora||'',linea:r.linea||'',otro:r.linea_otro||'',pago:r.forma_pago||'',moneda:r.moneda||'',fecha:r.fecha_emision||'',corredor:r.corredor||'',ejecutivo:r.ejecutivo||''});
+    F.edit={pid:id,cid:j?j.id:null,motivo:r.motivo_devolucion,por:r.devuelto_por};
+  }
+  PP.f=F;PP.tab='crear';PP.sel=null;if(M!=='pp')irMod('pp');else render();scrollTo(0,0);
+}
+function ppDevModal(k){
+  ppModalX();const d=document.createElement('div');d.className='pp-modal';d.id='pp-modal';
+  d.innerHTML=`<div class="pp-mbox" role="dialog" aria-modal="true" aria-labelledby="pp-mt"><h3 id="pp-mt">Devolver por incompleto</h3>
+   <p class="small muted" style="margin:0 0 14px">Escribe qué falta o qué hay que corregir. A quien lo envió le llega un correo con el motivo y lo puede corregir y reenviar desde su historial.</p>
+   <label class="pp-f"><span>Motivo<b> *</b></span><textarea id="pp-mot" rows="4" placeholder="Ej: falta la cédula del asegurado y el correo del cliente no es válido"></textarea></label>
+   <div class="err" id="pp-merr" style="margin-top:10px"></div>
+   <div class="pp-acts" style="justify-content:flex-end;margin:14px 0 0"><button class="btn" onclick="ppModalX()">Cancelar</button><button class="btn danger" id="pp-mok" onclick="ppDevOk('${k}')">Devolver y enviar correo</button></div></div>`;
+  d.addEventListener('mousedown',e=>{if(e.target===d)ppModalX()});document.body.appendChild(d);setTimeout(()=>$('pp-mot')?.focus(),30);
+}
+async function ppDevOk(k){
+  const v=ppT($('pp-mot').value);if(!v){$('pp-merr').textContent='Escribe el motivo para que la persona sepa qué corregir.';return}
+  const b=$('pp-mok');b.disabled=true;b.textContent='Devolviendo…';
+  const ok=await ppEstado(k,'devuelto',undefined,v);if(ok)ppModalX();else{b.disabled=false;b.textContent='Devolver y enviar correo'}
+}
+async function ppMailDev(k,r){
+  const cli=k[0]==='c',quien=esc(ppNom()),cuando=fDT(r.devuelto_at||new Date().toISOString());
+  let secs;
+  if(cli)secs=[['Datos del cliente',ppCliRows(r)]];
+  else{let c=r.cliente_id&&(PPD.cli||[]).find(x=>x.id===r.cliente_id);
+    if(r.cliente_id&&!c){const{data}=await sb.from('pp_clientes').select('*').eq('id',r.cliente_id).maybeSingle();c=data}
+    secs=r.cliente_nuevo&&c?[['Cliente nuevo',ppCliRows(c)],...ppSecsPP(r,c)]:ppSecsPP(r,c)}
+  const nom=cli?r.nombre:r.cliente_nombre,subject=`Solicitud devuelta por incompleta · ${nom}`;
+  await ppMail({to:[r.created_by],subject,html:ppMailHtml(subject,`<b>${quien}</b> devolvió tu solicitud el ${cuando} porque está incompleta. Entra a Operaciones → Pre pólizas → Mi historial, corrígela y reenvíala.`,secs,['Motivo',r.motivo_devolucion])});
 }
 
 /* ---------- procesos: pre pólizas (p) y clientes nuevos (c) ---------- */
@@ -1806,10 +1855,12 @@ function ppActs(k,r){
   const a=[],e=r.estado,q=`'${k}'`;
   if(ppGes()){
     if(e==='enviado')a.push(`<button class="btn" onclick="ppEstado(${q},'en_proceso')">Marcar en proceso</button>`);
-    if(e==='enviado'||e==='en_proceso')a.push(`<button class="btn primary" onclick="ppEstado(${q},'finalizado')">Finalizar</button>`);
+    if(e==='enviado'||e==='en_proceso')a.push(`<button class="btn primary" onclick="ppEstado(${q},'finalizado')">Finalizar</button>`,`<button class="btn" onclick="ppEstado(${q},'devuelto')">Devolver por incompleto</button>`);
+    if(e==='en_proceso')a.push(`<button class="lnk" onclick="ppEstado(${q},'enviado')">Devolver a Enviado (la abrí por error)</button>`);
     if(e==='finalizado')a.push(`<button class="lnk" onclick="ppEstado(${q},'en_proceso')">Volver a poner en proceso</button>`);
     if(e!=='retirado')a.push(`<button class="lnk red" onclick="ppEstado(${q},'retirado')">Retirar</button>`);
-  }else if(e==='enviado'&&r.created_by===ppEmail())a.push(`<button class="lnk red" onclick="ppEstado(${q},'retirado')">Retirar (me equivoqué)</button>`);
+  }else if(e==='devuelto'&&r.created_by===ppEmail())a.push(`<button class="btn primary" onclick="ppCorregir(${q})">Corregir y reenviar</button>`,`<button class="lnk red" onclick="ppEstado(${q},'retirado')">Retirar</button>`);
+  else if(e==='enviado'&&r.created_by===ppEmail())a.push(`<button class="lnk red" onclick="ppEstado(${q},'retirado')">Retirar (me equivoqué)</button>`);
   return a.length?`<div class="pp-acts">${a.join('')}</div>`:'';
 }
 const ppQuien=(r,fem)=>`<p class="small muted" style="margin:10px 0 0">${fem?'Subida':'Subido'} por <b>${esc(r.created_by_nombre||r.created_by)}</b> el ${fDT(r.created_at)}${r.abierto_por?` · En proceso con <b>${esc(r.abierto_por)}</b>`:''}${r.finalizado_por?` · ${fem?'Finalizada':'Finalizado'} por <b>${esc(r.finalizado_por)}</b>`:''}</p>`;
@@ -1840,13 +1891,15 @@ async function ppVerCli(id,volver='PP.csel=null;ppRefresh()'){
     ${ppSecs([['Datos del cliente',ppCliRows(c)]])}
     <section class="cs-sec"><h2>Pre pólizas de este cliente</h2>${R.length?`<div class="pp-items">${R.map(r=>`<button class="pp-it" onclick="ppAbrir('p${r.id}')"><div class="pp-it-h"><div><b>${esc(r.tipo_tramite)} · ${esc(r.aseguradora)}</b><small>${esc(ppLin(r))} · ${fDT(r.created_at)}</small></div>${ppChip(r.estado)}</div></button>`).join('')}</div>`:'<p class="empty">Sin pre pólizas.</p>'}</section></div>`;
 }
-async function ppEstado(k,est,num){
+async function ppEstado(k,est,num,motivo){
   const cli=k[0]==='c',id=+k.slice(1),tabla=cli?'pp_clientes':'pp_prepolizas',now=new Date().toISOString(),n=ppNom(),cosa=cli?'este cliente':'esta pre póliza';
   if(est==='finalizado'&&!cli&&num===undefined)return ppFinModal(id);
   if(est==='finalizado'&&cli&&!confirm('¿Marcar este cliente como creado y finalizado? A quien lo solicitó le llega un correo con los datos.'))return;
   if(est==='retirado'&&!confirm(`¿Retirar ${cosa}? No se borra: queda en el historial como "${cli?'Retirado':'Retirada'}".`))return;
   const r=(cli?PPD.cli:PPD.regs||[])?.find(x=>x.id===id),prev=r?(cli?ppEstC(r):r.estado):'';
-  const patch=est==='en_proceso'?(prev==='finalizado'?{estado:est,finalizado_por:null,finalizado_at:null,archivado:false}:{estado:est,abierto_por:n,abierto_at:now})
+  if(est==='devuelto'&&motivo===undefined)return ppDevModal(k);
+  if(est==='enviado'&&!confirm('¿Devolverla a "Enviado"? Queda como nueva sin abrir, como si nadie la hubiera abierto.'))return;
+  const patch=est==='devuelto'?{estado:est,devuelto_por:n,devuelto_at:now,motivo_devolucion:motivo}:est==='enviado'?{estado:'enviado',abierto_por:null,abierto_at:null}:est==='en_proceso'?(prev==='finalizado'?{estado:est,finalizado_por:null,finalizado_at:null,archivado:false}:{estado:est,abierto_por:n,abierto_at:now})
     :est==='finalizado'?{estado:est,finalizado_por:n,finalizado_at:now,...(r?.abierto_at?{}:{abierto_por:n,abierto_at:now})}:{estado:est,retirado_por:n,retirado_at:now};
   if(cli&&est==='retirado')patch.retirado=true;
   if(est==='finalizado'&&!cli)patch.numero_prepoliza=num;
@@ -1854,11 +1907,13 @@ async function ppEstado(k,est,num){
   if(error){toast('No se pudo cambiar: '+ppErr(error));return false}
   if(!cli)await ppEspejo(upd,patch);
   if(est==='finalizado')ppMailFin(k,upd).catch(e=>console.warn(e));
-  PPD.regs=null;PPD.cli=null;toast({en_proceso:'Quedó en proceso.',finalizado:cli?'Cliente finalizado.':'Pre póliza finalizada.',retirado:cli?'Cliente retirado.':'Pre póliza retirada.'}[est]);ppRefresh();return true;
+  if(est==='devuelto')ppMailDev(k,upd).catch(e=>console.warn(e));
+  PPD.regs=null;PPD.cli=null;if(est==='enviado'||est==='devuelto')PP.sel=null;
+  toast({devuelto:'Devuelto. Se le avisó por correo a quien lo envió.',enviado:'Volvió a Enviado.',en_proceso:'Quedó en proceso.',finalizado:cli?'Cliente finalizado.':'Pre póliza finalizada.',retirado:cli?'Cliente retirado.':'Pre póliza retirada.'}[est]);ppRefresh();return true;
 }
 
 /* ---------- bandeja (gestores) ---------- */
-const PP_FIL=[['atender','Por atender',r=>r.estado==='enviado'||r.estado==='en_proceso'],['enviado','Nuevas',r=>r.estado==='enviado'],['en_proceso','En proceso',r=>r.estado==='en_proceso'],['finalizado','Finalizadas',r=>r.estado==='finalizado'],['retirado','Retiradas',r=>r.estado==='retirado'],['todos','Todas',()=>true]];
+const PP_FIL=[['atender','Por atender',r=>r.estado==='enviado'||r.estado==='en_proceso'],['enviado','Nuevas',r=>r.estado==='enviado'],['en_proceso','En proceso',r=>r.estado==='en_proceso'],['devuelto','Devueltas',r=>r.estado==='devuelto'],['finalizado','Finalizadas',r=>r.estado==='finalizado'],['retirado','Retiradas',r=>r.estado==='retirado'],['todos','Todas',()=>true]];
 async function ppBandeja(){
   if(PP.sel)return ppVerK(PP.sel,'PP.sel=null;ppRefresh()');
   const L=PPD.todo=await ppTodo();
@@ -1885,7 +1940,7 @@ function ppItem(r,prog){
 }
 
 /* ---------- historial (quien sube) ---------- */
-const PP_HV=[['curso','En curso',r=>r.estado==='enviado'||r.estado==='en_proceso'],['fin','Finalizados',r=>r.estado==='finalizado'&&!r.archivado],['arch','Archivo',r=>r.archivado||r.estado==='retirado']];
+const PP_HV=[['curso','En curso',r=>r.estado==='enviado'||r.estado==='en_proceso'||r.estado==='devuelto'],['fin','Finalizados',r=>r.estado==='finalizado'&&!r.archivado],['arch','Archivo',r=>r.archivado||r.estado==='retirado']];
 async function ppHist(){
   if(PP.sel)return ppVerK(PP.sel,'PP.sel=null;ppRefresh()');
   const me=ppEmail();PPD.mio=(await ppTodo()).filter(r=>r.created_by===me);
@@ -1899,10 +1954,11 @@ async function ppHist(){
 function ppDrawH(){
   const hv=PP.hv||'curso',f=PP_HV.find(x=>x[0]===hv)[2],q=ppN(PP.hq||'');
   const L=(PPD.mio||[]).filter(f).filter(r=>!PP.ht||r._t===PP.ht||(PP.ht==='c'&&r.cliente_nuevo)).filter(r=>!q||ppN([r.cliente_nombre,r.nombre,r.cedula,r.asegurado_nombre,r.aseguradora,r.tipo_tramite].join(' ')).includes(q));
+  if(hv==='curso')L.sort((a,b)=>(b.estado==='devuelto')-(a.estado==='devuelto'));
   if(hv!=='curso')L.sort((a,b)=>((b.finalizado_at||b.retirado_at||b.created_at)>(a.finalizado_at||a.retirado_at||a.created_at)?1:-1));
   const msg={curso:['No tienes nada en curso','Todo lo que envíes aparece aquí hasta que lo finalicen.'],fin:['No hay finalizados por revisar','Cuando terminen algo tuyo, aparece aquí. Luego lo puedes archivar.'],arch:['El archivo está vacío','Aquí quedan guardados los finalizados que archives y los retirados.']}[hv];
   const fin=hv==='fin'&&L.length?`<div class="pp-acts"><span class="small muted">Ya están listos. Archívalos para que no estorben; siempre los encuentras en "Archivo".</span><button class="btn sm" onclick="ppArchTodos()">Archivar todos (${L.length})</button></div>`:'';
-  $('pp-hlist').innerHTML=L.length?`${fin}<div class="pp-items">${L.map(r=>`<div class="pp-hi">${ppItem(r,true)}${hv==='fin'?`<button class="lnk pp-hb" onclick="ppArch('${r._k}',true)">Archivar</button>`:hv==='arch'&&r.archivado&&r.estado!=='retirado'?`<button class="lnk pp-hb" onclick="ppArch('${r._k}',false)">Sacar del archivo</button>`:''}</div>`).join('')}</div>`
+  $('pp-hlist').innerHTML=L.length?`${fin}<div class="pp-items">${L.map(r=>`<div class="pp-hi">${ppItem(r,true)}${r.estado==='devuelto'?`<button class="lnk pp-hb" onclick="ppCorregir('${r._k}')">Corregir y reenviar →</button>`:hv==='fin'?`<button class="lnk pp-hb" onclick="ppArch('${r._k}',true)">Archivar</button>`:hv==='arch'&&r.archivado&&r.estado!=='retirado'?`<button class="lnk pp-hb" onclick="ppArch('${r._k}',false)">Sacar del archivo</button>`:''}</div>`).join('')}</div>`
     :`<div class="emptybox"><h2>${msg[0]}</h2><p>${msg[1]}</p>${hv==='curso'?`<div class="pp-acts" style="justify-content:center;margin:0"><button class="btn primary" onclick="ppIr('crear','pp')">Crear pre póliza</button><button class="btn" onclick="ppIr('crear','cliente')">Crear cliente</button></div>`:''}</div>`;
 }
 async function ppArch(k,val,silent){
@@ -1993,7 +2049,7 @@ function ppMailHtml(titulo,intro,secs,destacado){
   const td='padding:7px 12px;border-top:1px solid #E2E7EA;font:14px Segoe UI,Arial,sans-serif;vertical-align:top';
   return`<div style="font:14px Segoe UI,Arial,sans-serif;color:#1B2A33;max-width:640px">
    <h2 style="margin:0 0 6px;font-size:19px;color:#0D6174">${esc(titulo)}</h2><p style="margin:0 0 14px">${intro}</p>
-   ${destacado?`<div style="background:#E4F0F2;border-radius:10px;padding:12px 14px;margin:0 0 14px"><div style="font-size:12px;color:#66737C">${esc(destacado[0])}</div><div style="font-size:22px;font-weight:700;color:#0D6174">${esc(destacado[1])}</div></div>`:''}
+   ${destacado?`<div style="background:#E4F0F2;border-radius:10px;padding:12px 14px;margin:0 0 14px"><div style="font-size:12px;color:#66737C">${esc(destacado[0])}</div><div style="font-size:${String(destacado[1]).length>40?'15px':'22px'};font-weight:700;color:#0D6174;white-space:pre-line">${esc(destacado[1])}</div></div>`:''}
    ${secs.map(([t,rows])=>`<table cellspacing="0" cellpadding="0" style="width:100%;border:1px solid #E2E7EA;border-radius:10px;border-collapse:separate;margin:0 0 12px"><tr><td colspan="2" style="padding:8px 12px;background:#F6F8F9;font:600 12px Segoe UI,Arial;text-transform:uppercase;letter-spacing:.04em;color:#66737C">${esc(t)}</td></tr>
      ${rows.filter(x=>x[1]).map(([l,v])=>`<tr><td style="${td};color:#66737C;width:38%">${esc(l)}</td><td style="${td};font-weight:600">${esc(v)}</td></tr>`).join('')}</table>`).join('')}
    <p style="margin:16px 0 0"><a href="${ppLink()}" style="display:inline-block;background:#0D6174;color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-weight:600">Abrir en Operaciones</a></p>
@@ -2004,12 +2060,13 @@ function ppSecsPP(r,c){
     ['Póliza',[['Número de pre póliza',r.numero_prepoliza],['Tipo de trámite',r.tipo_tramite],['Aseguradora',r.aseguradora],['Línea de seguro',ppLin(r)],['Forma de pago',r.forma_pago],['Moneda',r.moneda],['Fecha de emisión',r.fecha_emision?fDs(r.fecha_emision):'']]],
     ['Corredor y ejecutivo',[['Corredor',r.corredor],['Ejecutivo',r.ejecutivo==='El corredor es el ejecutivo'?`${r.corredor} (el corredor es el ejecutivo)`:r.ejecutivo]]]];
 }
-async function ppMailNueva(cli,pp,cliLink){
+async function ppMailNueva(cli,pp,cliLink,corr){
   const to=ppPrueba()?['(Mel, Joss y Jean)']:await ppOps(),quien=esc(ppNom()),cuando=fDT(new Date().toISOString());
   const secs=[];if(cli)secs.push(['Cliente nuevo',ppCliRows(cli)]);if(pp)secs.push(...ppSecsPP(pp,cliLink||cli));
   const subject=cli&&pp?`Nuevo cliente y pre póliza · ${cli.nombre}`:cli?`Nuevo cliente para crear · ${cli.nombre}`:`Nueva pre póliza · ${pp.cliente_nombre} · ${pp.aseguradora} ${ppLin(pp)}`;
   const que=cli&&pp?'un cliente nuevo y su pre póliza':cli?'un cliente nuevo':'una pre póliza';
-  await ppMail({to,subject,html:ppMailHtml(subject,`<b>${quien}</b> envió ${que} en Operaciones el ${cuando}.`,secs)});
+  const subj=corr?'Corregida · '+subject:subject;
+  await ppMail({to,subject:subj,html:ppMailHtml(subj,`<b>${quien}</b> ${corr?'corrigió y reenvió':'envió'} ${que} en Operaciones el ${cuando}.`,secs)});
 }
 async function ppMailFin(k,r){
   const cli=k[0]==='c',quien=esc(ppNom()),cuando=fDT(r.finalizado_at||new Date().toISOString());
@@ -2052,7 +2109,7 @@ async function homePP(){
   const n=e=>ok?L.filter(r=>r.estado===e).length:'—',m0=tISO(new Date(hoyD().getFullYear(),hoyD().getMonth(),1));
   const nuevas=ok?L.filter(r=>r.estado==='enviado').length:0;
   const el=document.createElement('article');el.className='mod';el.style.cssText='--m1:#6A4C93;--m2:#9B7BC4';
-  el.innerHTML=`<button class="mod-main" onclick="ppIr('${sub?'historial':'bandeja'}')" aria-label="Abrir Pre pólizas y clientes"><div class="mod-top"><span class="mod-ic">${ICO_PP}</span>${!sub&&nuevas?`<span class="mod-al">${plural(nuevas,'nueva sin abrir','nuevas sin abrir')}</span>`:''}</div>
+  el.innerHTML=`<button class="mod-main" onclick="ppIr('${sub?'historial':'bandeja'}')" aria-label="Abrir Pre pólizas y clientes"><div class="mod-top"><span class="mod-ic">${ICO_PP}</span>${!sub&&nuevas?`<span class="mod-al">${plural(nuevas,'nueva sin abrir','nuevas sin abrir')}</span>`:sub&&ok&&L.some(r=>r.estado==='devuelto')?`<span class="mod-al" style="color:var(--danger);background:var(--danger-soft);border-color:#F0C4C7">${plural(L.filter(r=>r.estado==='devuelto').length,'devuelta por corregir','devueltas por corregir')}</span>`:''}</div>
     <h2>Pre pólizas y clientes</h2><p>${sub?'Crea clientes y pre pólizas, y mira cómo avanza lo que enviaste.':'Pre pólizas y clientes nuevos que envía la oficina, listos para copiar.'}</p>
     <div class="mod-st"><div><strong>${n('enviado')}</strong><span>${sub?'Enviadas':'Nuevas'}</span></div><div><strong>${n('en_proceso')}</strong><span>En proceso</span></div><div><strong>${sub?n('finalizado'):ok?L.filter(r=>r.estado==='finalizado'&&(r.finalizado_at||'')>=m0).length:'—'}</strong><span>${sub?'Finalizadas':'Finalizadas este mes'}</span></div></div>
     <span class="mod-go">Abrir <span aria-hidden="true">→</span></span></button>
